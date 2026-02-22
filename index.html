@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ayodhya Yudh: Chapter 1</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: #87CEEB; touch-action: none; font-family: 'Segoe UI', serif; }
+        #ui { position: absolute; top: 15px; left: 15px; color: gold; font-size: 18px; z-index: 500; text-shadow: 2px 2px black; font-weight: bold; }
+        #story { position: absolute; top: 60px; width: 100%; text-align: center; color: white; background: rgba(0,0,0,0.8); padding: 12px; z-index: 500; border-bottom: 3px solid #ff4500; }
+        
+        /* Screens */
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; text-align: center; }
+        .btn-main { background: linear-gradient(#ff8c00, #ff4500); color: white; padding: 15px 40px; font-size: 24px; border: 3px solid gold; border-radius: 15px; cursor: pointer; font-weight: bold; margin: 10px; box-shadow: 0 0 20px rgba(255, 140, 0, 0.6); }
+        
+        .weapon-card { background: rgba(255,255,255,0.1); border: 2px solid gold; padding: 15px; margin: 10px; border-radius: 12px; width: 230px; }
+        
+        /* Mobile Controls */
+        #controls { position: absolute; bottom: 30px; width: 100%; display: flex; justify-content: center; gap: 25px; z-index: 800; }
+        .btn { width: 80px; height: 80px; background: radial-gradient(circle, #ff8c00, #ff4500); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 35px; color: white; border: 4px solid #fff; box-shadow: 0 8px 15px rgba(0,0,0,0.4); user-select: none; }
+    </style>
+</head>
+<body>
+
+<div id="startScreen" class="overlay">
+    <h1 style="color:gold; font-size:55px; margin-bottom:5px; text-shadow: 0 0 30px orange;">🚩 JAI SHREE RAM</h1>
+    <p style="font-size:20px; color: #ffcc00; letter-spacing:3px; margin-bottom:30px;">AYODHYA YUDH: CHAPTER 1</p>
+    <div style="margin-bottom:20px; color:gold;">GRAPHICS: <span style="color:white; border:2px solid gold; padding:4px 15px; border-radius:5px;">PRO MAX</span></div>
+    <button class="btn-main" onclick="startGame()">🏹 YUDH SHURU KAREIN</button>
+</div>
+
+<div id="store" class="overlay" style="display:none;">
+    <h2 style="color:gold; font-size:38px; margin-bottom:10px;">🏹 SHASTRA-SHALA</h2>
+    <p style="font-size:22px;">Aapki Mudra: <span id="coins" style="color:gold;">0</span> 💰</p>
+    <div style="display:flex; flex-wrap:wrap; justify-content:center; margin-bottom:20px;">
+        <div class="weapon-card">
+            <h3>Agneyastra</h3>
+            <p>🔥 Laal Teer</p>
+            <p style="color:gold; font-weight:bold;">500 Mudra</p>
+            <button class="btn-main" style="font-size:16px; padding:10px 20px;" onclick="buyWeapon('red', 500)">KHARIDEIN</button>
+        </div>
+        <div class="weapon-card">
+            <h3>Indrastra</h3>
+            <p>⚡ Neela Teer</p>
+            <p style="color:gold; font-weight:bold;">1000 Mudra</p>
+            <button class="btn-main" style="font-size:16px; padding:10px 20px;" onclick="buyWeapon('blue', 1000)">KHARIDEIN</button>
+        </div>
+    </div>
+    <button class="btn-main" style="background:green; border-color:white;" onclick="nextLevel()">AGLA LEVEL SHURU ➡️</button>
+</div>
+
+<div id="ui">🏹 Lvl: <span id="lvl">1</span>/10 | Mudra: <span id="mudra">0</span> | ❤️ Shakti: <span id="lives">5</span></div>
+<div id="story">🚩 Jai Shree Ram! 1000 Score par TADKA ka vadh hoga!</div>
+
+<div id="controls">
+    <div class="btn" id="lB">⬅️</div>
+    <div class="btn" id="sB">🏹</div>
+    <div class="btn" id="rB">➡️</div>
+</div>
+
+<script>
+    let score = 0, lives = 5, currentLevel = 1, gameActive = false, mudrayein = 0;
+    let arrowColor = 0xffff00, bossActive = false;
+    let enemySpeed = 0.55, playerSpeed = 1.4, spawnRate = 2200;
+    let enemies = [];
+
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x87CEEB);
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight); document.body.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.2); scene.add(ambientLight);
+    const sunLight = new THREE.DirectionalLight(0xffffff, 1); sunLight.position.set(5, 10, 7.5); scene.add(sunLight);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 500), new THREE.MeshLambertMaterial({color: 0x228B22}));
+    ground.rotation.x = -Math.PI/2; scene.add(ground);
+
+    function addFlag(x) {
+        let pole = new THREE.Mesh(new THREE.BoxGeometry(0.5, 25, 0.5), new THREE.MeshLambertMaterial({color: 0x555555}));
+        pole.position.set(x, 12, 0); scene.add(pole);
+        let flag = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), new THREE.MeshBasicMaterial({color: 0xFF8C00, side: THREE.DoubleSide}));
+        flag.position.set(x + 4.5, 20, 0); scene.add(flag);
+    }
+    addFlag(-30); addFlag(25);
+
+    const hero = new THREE.Mesh(new THREE.BoxGeometry(5.5, 9.5, 2.5), new THREE.MeshLambertMaterial({color: 0xFFA500}));
+    hero.position.set(0, 4.75, 0); scene.add(hero);
+    camera.position.set(0, 20, 38); camera.lookAt(0, 5, 0);
+
+    function startGame() {
+        document.getElementById('startScreen').style.display = 'none';
+        gameActive = true;
+        spawn();
+    }
+
+    function buyWeapon(type, cost) {
+        if(mudrayein >= cost) {
+            mudrayein -= cost;
+            updateUI();
+            arrowColor = (type === 'red') ? 0xff3300 : 0x00ccff;
+            alert("Shastra Prapt Hua!");
+        } else { alert("Mudra kam hain!"); }
+    }
+
+    function spawn() {
+        if(!gameActive) return;
+        let isB = (score % 1000 >= 700 && score % 1000 <= 900 && !bossActive);
+        let eSize = isB ? 18 : 7;
+        let e = new THREE.Mesh(new THREE.BoxGeometry(isB?16:6.5, eSize, 3.5), new THREE.MeshLambertMaterial({color: isB?0x8B0000:0x330066}));
+        e.position.set(isB?0:Math.random()*38-19, eSize/2, -90);
+        e.isB = isB; if(isB) bossActive = true;
+        scene.add(e); enemies.push(e);
+        setTimeout(spawn, spawnRate);
+    }
+
+    function checkLevel() {
+        if (score >= currentLevel * 1000) {
+            gameActive = false;
+            document.getElementById('store').style.display = 'flex';
+            document.getElementById('coins').innerText = mudrayein;
+        }
+    }
+
+    function nextLevel() {
+        currentLevel++; lives = 5; 
+        enemySpeed += 0.25; spawnRate = Math.max(600, spawnRate - 350);
+        document.getElementById('store').style.display = 'none';
+        updateUI(); gameActive = true; bossActive = false;
+        spawn(); setStoryMsg();
+    }
+
+    function setStoryMsg() {
+        let bosses = ["", "Tadka", "Subahu", "Mareech", "Viradh", "Kabandh", "Khara", "Dushan", "Trishira", "Meghnad", "Ravan"];
+        document.getElementById('story').innerText = "🚩 Level " + currentLevel + ": " + bosses[currentLevel] + " ka vadh karein!";
+    }
+
+    function updateUI() {
+        document.getElementById('lvl').innerText = currentLevel;
+        document.getElementById('mudra').innerText = mudrayein;
+        document.getElementById('lives').innerText = lives;
+        document.getElementById('score').innerText = score;
+    }
+
+    document.getElementById('sB').onclick = () => {
+        if(!gameActive) return;
+        let arrow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 6), new THREE.MeshBasicMaterial({color: arrowColor}));
+        arrow.position.set(hero.position.x, 5.5, 0); scene.add(arrow);
+        let moveA = () => {
+            arrow.position.z -= 3.5;
+            enemies.forEach((en, i) => {
+                if(arrow.position.distanceTo(en.position) < (en.isB?12:7)) {
+                    scene.remove(en); enemies.splice(i, 1); scene.remove(arrow);
+                    score += 25; mudrayein += 50;
+                    if(en.isB) bossActive = false;
+                    updateUI(); checkLevel();
+                }
+            });
+            if(arrow.position.z > -100) requestAnimationFrame(moveA); else scene.remove(arrow);
+        }; moveA();
+    };
+
+    let mL = false, mR = false;
+    document.getElementById('lB').onpointerdown = () => mL = true; document.getElementById('lB').onpointerup = () => mL = false;
+    document.getElementById('rB').onpointerdown = () => mR = true; document.getElementById('rB').onpointerup = () => mR = false;
+
+    function animate() {
+        requestAnimationFrame(animate);
+        if(!gameActive) return;
+        if(mL && hero.position.x > -26) hero.position.x -= playerSpeed;
+        if(mR && hero.position.x < 26) hero.position.x += playerSpeed;
+        enemies.forEach((en, i) => {
+            en.position.z += en.isB ? 0.35 : enemySpeed;
+            if(hero.position.distanceTo(en.position) < 7) {
+                lives--; updateUI();
+                scene.remove(en); enemies.splice(i, 1);
+                if(en.isB) bossActive = false;
+                if(lives <= 0) { alert("Sankat! Phir se prayaas karein."); window.location.reload(); }
+            }
+            if(en.position.z > 20) { scene.remove(en); enemies.splice(i,1); }
+        });
+        renderer.render(scene, camera);
+    }
+    animate();
+</script>
+</body>
+</html>
